@@ -1,5 +1,5 @@
 // Cache minimal de l'interface (les données passent toujours par le réseau)
-const CACHE = "pokedex-vente-v4";
+const CACHE = "pokedex-vente-v5";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

@@ -206,6 +206,19 @@ function subscribe() {
   }).subscribe();
 }
 
+async function deleteCard(id) {
+  if (!confirm("Supprimer cette carte ?")) return;
+  const c = cards.find((x) => x.id === id);
+  if (!c) return;
+  queue.ids.delete(id);
+  await sb.storage.from("photos").remove([c.photo_front, c.photo_back].filter(Boolean));
+  const { error } = await sb.from("cards").delete().eq("id", id);
+  if (error) return toast(error.message, true);
+  cards = cards.filter((x) => x.id !== id);
+  render();
+  toast("Carte supprimée");
+}
+
 // ---------- Photos ----------
 async function ensureSession() {
   if (session) return session;
@@ -296,7 +309,7 @@ function renderPhotos() {
 
     ${mine.length ? sectionHead("Cette session", `<button class="more" data-act="end">Terminer</button>`) +
       `<div class="thumbs">${mine.slice(0, 16).map((c) =>
-        `<img src="${photoUrl(c.photo_front)}" loading="lazy" alt="" class="${["uploaded", "processing"].includes(c.status) ? "wait" : ""}">`).join("")}</div>` : ""}`;
+        `<button class="thumb" data-act="del" data-id="${c.id}" aria-label="Supprimer"><img src="${photoUrl(c.photo_front)}" loading="lazy" alt="" class="${["uploaded", "processing"].includes(c.status) ? "wait" : ""}">${icon("trash", "del")}</button>`).join("")}</div>` : ""}`;
 }
 
 function onPhotosClick(e) {
@@ -304,6 +317,7 @@ function onPhotosClick(e) {
   if (!b) return;
   const act = b.dataset.act;
   if (act === "cam") $("#cam").click();
+  if (act === "del") { deleteCard(b.dataset.id); return; }
   if (act === "back-of") { backTarget = b.dataset.id; $("#cam").click(); }
   if (act === "gallery") $("#gallery").click();
   if (act === "back") {
@@ -359,7 +373,8 @@ function reviewForm(c) {
     </div>
     <div class="actions">
       ${cta("Publier", "publish")}
-      <button class="more" data-act="lot">Mettre en lot</button>
+      <button class="more" data-act="lot">Lot</button>
+      <button class="sq" data-act="delete" aria-label="Supprimer">${icon("trash")}</button>
     </div>
   </div>`;
 }
@@ -401,11 +416,12 @@ function renderPublier() {
   html += review.map(reviewForm).join("");
   if (errors.length) html += sectionHead("Erreurs") + errors.map((c) =>
     item(c, { meta: fr(c.error), acts: roundBtn("retry", "refresh", "Relancer") + (c.ident ? roundBtn("toreview", "pencil", "Vérifier") : "") + roundBtn("delete", "trash", "Supprimer") })).join("");
-  if (working.length) html += sectionHead("En cours") + working.map((c) => item(c)).join("");
+  const del = roundBtn("delete", "trash", "Supprimer");
+  if (working.length) html += sectionHead("En cours") + working.map((c) => item(c, { acts: del })).join("");
   if (ready.length) html += sectionHead("Partent après ta vérification") + ready.map((c) =>
-    item(c, { right: `<span class="price">${eur(c.price)}</span>` })).join("");
+    item(c, { right: `<span class="price">${eur(c.price)}</span>`, acts: del })).join("");
   if (lots.length) html += sectionHead(`Lots · moins de ${eur(settings?.lot_threshold ?? 2)}`) + lots.map((c) =>
-    item(c, { meta: eur(c.price), acts: roundBtn("toreview", "pencil", "Vendre à l'unité") })).join("");
+    item(c, { meta: eur(c.price), acts: roundBtn("toreview", "pencil", "Vendre à l'unité") + del })).join("");
 
   $("#view-publier").innerHTML = html;
 }
@@ -443,10 +459,7 @@ async function onPublierClick(e) {
     } else if (act === "toreview") {
       await sb.from("cards").update({ status: "review", error: null }).eq("id", id);
     } else if (act === "delete") {
-      if (!confirm("Supprimer cette carte ?")) return;
-      const c = cards.find((x) => x.id === id);
-      await sb.storage.from("photos").remove([c.photo_front, c.photo_back].filter(Boolean));
-      await sb.from("cards").delete().eq("id", id);
+      await deleteCard(id);
     }
   } catch (err) {
     toast(err.message, true);

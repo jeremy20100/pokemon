@@ -108,6 +108,8 @@ input.bare.right { text-align: right; width: 55%; font-weight: 600; }
 .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .thumbs img { width: 100%; aspect-ratio: 63/88; object-fit: cover; border: var(--b); border-radius: var(--r); background: var(--paper); display: block; }
 .thumbs .wait { opacity: .4; }
+.thumb { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.thumb .del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 3px; background: var(--paper); border: 1px solid var(--ink); border-radius: var(--r); }
 
 /* Vérification d'une carte */
 .review { border: var(--b); border-radius: var(--r); background: var(--paper); margin-bottom: 18px; }
