@@ -30,14 +30,15 @@ button { font: inherit; color: inherit; }
 .queue::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(246,227,107,.35); animation: pulse 1.2s infinite ease-in-out; }
 @keyframes pulse { 50% { transform: scale(.6); } }
 
-.eyebrow { color: var(--muted); font-size: 17px; margin: 6px 0; }
-.hero { font-size: 40px; font-weight: 500; letter-spacing: -.8px; margin: 0; line-height: 1.1; }
-.sub { color: var(--muted); font-size: 22px; margin: 6px 0 22px; }
+.eyebrow { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.hero { display: inline; font-size: 22px; font-weight: 700; margin: 0; line-height: 1.4; background: linear-gradient(transparent 55%, var(--accent) 55%); padding: 0 2px; }
+.sub { color: var(--muted); font-size: 15px; margin: 4px 0 20px; }
 
-.banner { display: flex; align-items: center; gap: 12px; background: var(--tile); border-radius: 99px; padding: 12px 18px; margin-bottom: 14px; font-size: 15px; color: var(--muted); text-decoration: none; }
+.banner { width: 100%; border: 0; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; background: var(--tile); border-radius: 99px; padding: 12px 18px; margin-bottom: 14px; font-size: 15px; color: var(--muted); text-decoration: none; }
 .banner b { color: var(--ink); font-weight: 600; }
 .banner .ic { width: 22px; height: 22px; color: var(--ink); }
 .banner .go { margin-left: auto; width: 18px; height: 18px; }
+.banner img { width: 28px; aspect-ratio: 63/88; object-fit: cover; border-radius: 5px; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
 .tile { position: relative; display: block; background: var(--tile); border-radius: var(--r-tile); padding: 20px; min-height: 150px; border: 0; text-align: left; cursor: pointer; text-decoration: none; color: inherit; width: 100%; }
@@ -117,7 +118,7 @@ input::placeholder { color: var(--muted); }
 .tabs a { position: relative; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; color: var(--muted); text-decoration: none; font-size: 12px; }
 .tabs .ic { width: 22px; height: 22px; position: relative; z-index: 1; }
 .tabs a.active { color: var(--ink); }
-.tabs a.active::before { content: ""; position: absolute; top: -3px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--accent); border-left-color: transparent; transform: rotate(-20deg); }
+.tabs a.active::before { content: ""; position: absolute; top: 1px; width: 48px; height: 32px; border-radius: 99px; background: var(--accent); }
 .tabs b { position: absolute; top: 0; right: 12px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--ink); font-size: 11px; display: flex; align-items: center; justify-content: center; }
 
 .ic { display: inline-block; width: 24px; height: 24px; flex: none; }

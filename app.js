@@ -12,7 +12,7 @@ const LANGS = { FR: "Français", EN: "Anglais", JP: "Japonais", DE: "Allemand", 
 const FINISH = { normal: "Normale", reverse: "Reverse", holo: "Holo" };
 const CONDITIONS = { near_mint: "Proche du neuf", excellent: "Excellent", very_good: "Très bon état", poor: "Usée" };
 const STATUS = {
-  uploaded: "En attente", processing: "Analyse en cours", review: "À vérifier", ready: "Publiée après vérification",
+  uploaded: "En attente", processing: "Analyse en cours", need_back: "Verso à photographier", review: "À vérifier", ready: "Publiée après vérification",
   lot: "Pour un lot", publishing: "Publication en cours", online: "En ligne", sold: "Vendue", ended: "Terminée", error: "Erreur",
 };
 
@@ -93,6 +93,7 @@ let cards = [];
 let settings = null;
 let session = null;
 let pendingFront = null;
+let backTarget = null; // carte dont on photographie le verso
 let withBack = localStorage.getItem("withBack") === "1";
 
 function toast(msg, isErr = false) {
@@ -134,21 +135,21 @@ async function uploadPhoto(file) {
 }
 
 // ---------- File de traitement ----------
-const queue = { running: 0, ids: new Set() };
+const queue = { running: 0, ids: new Map() }; // id → reprise après ajout du verso
 
-function enqueue(id) {
-  queue.ids.add(id);
+function enqueue(id, resume = false) {
+  queue.ids.set(id, resume);
   pump();
 }
 
 function pump() {
   updateBadge();
   while (queue.running < C.CONCURRENCY && queue.ids.size) {
-    const id = queue.ids.values().next().value;
+    const [id, resume] = queue.ids.entries().next().value;
     queue.ids.delete(id);
     queue.running++;
     updateBadge();
-    call("process-card", { card_id: id })
+    call("process-card", { card_id: id, resume })
       .catch((e) => toast(e.message, true))
       .finally(async () => {
         queue.running--;
@@ -216,6 +217,19 @@ async function ensureSession() {
 }
 
 async function handleFiles(files) {
+  if (backTarget) {
+    const id = backTarget;
+    backTarget = null;
+    try {
+      await ensureSession();
+      const path = await uploadPhoto(files[0]);
+      const { error } = await sb.from("cards").update({ photo_back: path, status: "uploaded" }).eq("id", id);
+      if (error) throw error;
+      enqueue(id, true);
+    } catch (e) { toast(e.message, true); }
+    renderPhotos();
+    return;
+  }
   for (const file of files) {
     try {
       await ensureSession();
@@ -241,6 +255,7 @@ function renderPhotos() {
   const mine = session ? cards.filter((c) => c.session_id === session.id) : [];
   const busy = mine.filter((c) => ["uploaded", "processing", "publishing"].includes(c.status)).length;
   const toCheck = cards.filter((c) => c.status === "review" || c.status === "error").length;
+  const needBack = cards.filter((c) => c.status === "need_back");
 
   const sub = !session ? "Une photo par carte, l'app fait le reste"
     : busy ? `${busy} en analyse`
@@ -252,6 +267,11 @@ function renderPhotos() {
     <h1 class="hero">${session ? plural(mine.length, "carte") : "Nouvelle session"}</h1>
     <p class="sub">${sub}</p>
 
+    ${needBack.map((c) => `
+      <button class="banner" data-act="back-of" data-id="${c.id}">
+        <img src="${photoUrl(c.photo_front)}" alt="">
+        <span><b>Verso</b> · ${esc(c.ident?.name ?? "carte")} · ${eur(c.price)}</span>${icon("camera", "go")}
+      </button>`).join("")}
     ${toCheck ? `<a class="banner" href="#publier">${icon("pencil")}<span><b>${plural(toCheck, "carte")}</b> à vérifier</span>${icon("arrow", "go")}</a>` : ""}
 
     <div class="tiles">
@@ -270,7 +290,7 @@ function renderPhotos() {
       <button class="tile ${withBack ? "on" : ""}" data-act="back">
         ${icon("flip", "art")}
         <h3>Verso</h3>
-        <p>${withBack ? "Activé" : "Désactivé"}</p>
+        <p>${withBack ? "Toujours" : `Dès ${eur(settings?.verso_threshold ?? 10)}`}</p>
       </button>
     </div>
 
@@ -284,6 +304,7 @@ function onPhotosClick(e) {
   if (!b) return;
   const act = b.dataset.act;
   if (act === "cam") $("#cam").click();
+  if (act === "back-of") { backTarget = b.dataset.id; $("#cam").click(); }
   if (act === "gallery") $("#gallery").click();
   if (act === "back") {
     withBack = !withBack;
@@ -539,6 +560,7 @@ async function renderReglages() {
         <div class="chips" style="margin-bottom:14px">${chip("rapide", "Vente rapide")}${chip("marche", "Prix du marché")}${chip("max", "Prix max")}</div>
         <div class="stack">
           ${num("lot_threshold", "En lot sous", s.lot_threshold ?? 2, "€")}
+          ${num("verso_threshold", "Verso demandé dès", s.verso_threshold ?? 10, "€")}
           ${num("colissimo_threshold", "Colissimo dès", s.colissimo_threshold ?? 50, "€")}
           ${num("best_offer_accept", "Offre acceptée dès", Math.round((s.best_offer_accept ?? 0.9) * 100), "%")}
           ${num("best_offer_decline", "Offre refusée sous", Math.round((s.best_offer_decline ?? 0.75) * 100), "%")}
@@ -592,7 +614,7 @@ async function onReglagesClick(e) {
 
 async function saveSettings() {
   const v = Object.fromEntries(new FormData($("#settings-form")).entries());
-  for (const k of ["lot_threshold", "colissimo_threshold", "review_count"]) v[k] = Number(v[k]);
+  for (const k of ["lot_threshold", "verso_threshold", "colissimo_threshold", "review_count"]) v[k] = Number(v[k]);
   v.best_offer_accept = Number(v.best_offer_accept) / 100;
   v.best_offer_decline = Number(v.best_offer_decline) / 100;
   for (const k of Object.keys(v)) if (v[k] === "") v[k] = null;
