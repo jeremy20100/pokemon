@@ -471,6 +471,10 @@ $("#login-form").addEventListener("submit", async (e) => {
 });
 $("#signup").addEventListener("click", async () => {
   const fd = new FormData($("#login-form"));
+  if (!fd.get("email") || String(fd.get("password")).length < 8) {
+    $("#login-msg").textContent = "Remplis l'e-mail et un mot de passe de 8 caractères minimum, puis clique sur Créer le compte.";
+    return;
+  }
   const { data, error } = await sb.auth.signUp({ email: fd.get("email"), password: fd.get("password"), options: { emailRedirectTo: location.origin + location.pathname } });
   $("#login-msg").textContent = error ? error.message : data.session ? "Compte créé." : "Compte créé : confirme ton e-mail puis connecte-toi.";
   if (data?.session) start();
