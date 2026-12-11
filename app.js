@@ -30,11 +30,12 @@ const P = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   arrow: '<path d="m9 6 6 6-6 6"/>',
+  go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   card: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="7" rx="1"/><path d="M8 15.5h8M8 18h5"/>',
   stack: '<rect x="7" y="3" width="12" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
-const icon = (n, cls = "") => `<i class="ic ${cls}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] ?? ""}</svg></i>`;
+const icon = (n, cls = "") => `<i class="ic ${cls}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] ?? ""}</svg></i>`;
 document.querySelectorAll("[data-ic]").forEach((el) => (el.outerHTML = icon(el.dataset.ic)));
 
 // ---------- Erreurs, toujours en français ----------
@@ -251,52 +252,51 @@ async function handleFiles(files) {
   renderPhotos();
 }
 
+// ---------- Blocs d'interface ----------
+const pageHead = (title, sub = "") => `
+  <div class="phead">
+    <div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
+    <span class="mark" aria-hidden="true"><i></i><i></i></span>
+  </div>`;
+const statRow = (items) => `<div class="stats">${items.map((s) => `
+  <div class="stat">${icon(s.ic)}<b>${s.num}</b><span>${s.label}</span></div>`).join("")}</div>`;
+const cta = (label, act, ic = "go", attrs = "") => `
+  <button class="cta" data-act="${act}" ${attrs.includes("type=") ? attrs : `type="button" ${attrs}`}><span>${label}</span><i class="cta-ic">${icon(ic)}</i></button>`;
+const sectionHead = (label, link = "") => `<div class="shead"><h2>${label}</h2>${link}</div>`;
+
+// ---------- Photos ----------
 function renderPhotos() {
   const mine = session ? cards.filter((c) => c.session_id === session.id) : [];
-  const busy = mine.filter((c) => ["uploaded", "processing", "publishing"].includes(c.status)).length;
+  const busy = cards.filter((c) => ["uploaded", "processing", "publishing"].includes(c.status)).length;
   const toCheck = cards.filter((c) => c.status === "review" || c.status === "error").length;
   const needBack = cards.filter((c) => c.status === "need_back");
 
-  const sub = !session ? "Une photo par carte, l'app fait le reste"
-    : busy ? `${busy} en analyse`
-    : mine.length ? "Tout est analysé" : "Prends ta première carte";
-  const shotHint = pendingFront ? "Maintenant le verso" : withBack ? "Recto puis verso" : "Une photo par carte";
-
   $("#view-photos").innerHTML = `
-    <p class="eyebrow">${session ? "Session en cours" : "Aujourd'hui"}</p>
-    <h1 class="hero">${session ? plural(mine.length, "carte") : "Nouvelle session"}</h1>
-    <p class="sub">${sub}</p>
+    ${pageHead("Photos", pendingFront ? "Maintenant, le verso de la carte." : "Une photo par carte, l'app fait le reste.")}
+    ${statRow([
+      { ic: "card", num: mine.length, label: "Cette session" },
+      { ic: "refresh", num: busy, label: "En analyse" },
+      { ic: "pencil", num: toCheck, label: "À vérifier" },
+    ])}
 
-    ${needBack.map((c) => `
-      <button class="banner" data-act="back-of" data-id="${c.id}">
-        <img src="${photoUrl(c.photo_front)}" alt="">
-        <span><b>Verso</b> · ${esc(c.ident?.name ?? "carte")} · ${eur(c.price)}</span>${icon("camera", "go")}
-      </button>`).join("")}
-    ${toCheck ? `<a class="banner" href="#publier">${icon("pencil")}<span><b>${plural(toCheck, "carte")}</b> à vérifier</span>${icon("arrow", "go")}</a>` : ""}
+    ${cta(pendingFront ? "Photographier le verso" : "Photographier une carte", "cam", "camera")}
 
-    <div class="tiles">
-      <button class="tile wide ${pendingFront ? "on" : ""}" data-act="cam">
-        ${icon("camera", "art")}
-        <span class="plus">${icon("plus")}</span>
-        <h3>${pendingFront ? "Verso" : "Photographier"}</h3>
-        <p>${shotHint}</p>
-        ${session ? `<span class="big">${mine.length}</span>` : ""}
-      </button>
-      <button class="tile" data-act="gallery">
-        ${icon("images", "art")}
-        <h3>Galerie</h3>
-        <p>Importer</p>
-      </button>
-      <button class="tile ${withBack ? "on" : ""}" data-act="back">
-        ${icon("flip", "art")}
-        <h3>Verso</h3>
-        <p>${withBack ? "Toujours" : `Dès ${eur(settings?.verso_threshold ?? 10)}`}</p>
-      </button>
+    <div class="list">
+      <button class="row" data-act="gallery">${icon("images")}<span class="grow">Importer depuis la galerie</span>${icon("arrow", "chev")}</button>
+      <button class="row" data-act="back">${icon("flip")}<span class="grow">Photo du verso</span><span class="val">${withBack ? "Toujours" : `Dès ${eur(settings?.verso_threshold ?? 10)}`}</span>${icon("arrow", "chev")}</button>
+      ${toCheck ? `<a class="row" href="#publier">${icon("pencil")}<span class="grow">${plural(toCheck, "carte")} à vérifier</span>${icon("arrow", "chev")}</a>` : ""}
     </div>
 
-    ${mine.length ? `<div class="thumbs">${mine.slice(0, 16).map((c) =>
-      `<img src="${photoUrl(c.photo_front)}" loading="lazy" alt="" class="${["uploaded", "processing"].includes(c.status) ? "wait" : ""}">`).join("")}</div>` : ""}
-    ${session ? `<p style="text-align:center"><button class="link" data-act="end">Terminer la session</button></p>` : ""}`;
+    ${needBack.length ? sectionHead("Verso demandé") + needBack.map((c) => `
+      <button class="card-row" data-act="back-of" data-id="${c.id}">
+        <img src="${photoUrl(c.photo_front)}" alt="">
+        <span class="grow"><b>${esc(c.ident?.name ?? "Carte")}</b><small>Carte à ${eur(c.price)} : ajoute le verso</small></span>
+        ${icon("camera", "chev")}
+      </button>`).join("") : ""}
+
+    ${mine.length ? sectionHead("Cette session", `<button class="more" data-act="end">Terminer</button>`) +
+      `<div class="thumbs">${mine.slice(0, 16).map((c) =>
+        `<img src="${photoUrl(c.photo_front)}" loading="lazy" alt="" class="${["uploaded", "processing"].includes(c.status) ? "wait" : ""}">`).join("")}</div>` : ""}`;
 }
 
 function onPhotosClick(e) {
@@ -333,17 +333,16 @@ function reviewForm(c) {
   ].filter(Boolean).join(" · ");
   return `
   <div class="review" data-id="${c.id}">
-    <div class="head">
+    <div class="pricecard">
       <img src="${photoUrl(c.photo_front)}" data-front="${photoUrl(c.photo_front)}" data-back="${photoUrl(c.photo_back)}" data-act="flip" alt="">
-      <div class="side">
-        ${c.error ? `<div class="note">${esc(fr(c.error))}</div>` : ""}
-        <div class="pricebox">
-          <div class="eur"><input name="price" type="text" inputmode="decimal" value="${priceTxt}" placeholder="0,00" aria-label="Prix" style="width:${Math.max(3, priceTxt.length) * 0.62}em"><span>€</span></div>
-          ${c.price_mid ? `<div class="range">${eur(c.price_low)} – ${eur(c.price_high)}</div>` : ""}
-          ${refs ? `<div class="range">${refs}</div>` : ""}
-        </div>
+      <div class="grow">
+        <span class="k">Prix de vente</span>
+        <div class="eur"><input name="price" type="text" inputmode="decimal" value="${priceTxt}" placeholder="0,00" aria-label="Prix" style="width:${Math.max(3, priceTxt.length) * 0.6}em"><span>€</span></div>
+        ${c.price_mid ? `<span class="k">${eur(c.price_low)} – ${eur(c.price_high)}</span>` : ""}
+        ${refs ? `<span class="k">${refs}</span>` : ""}
       </div>
     </div>
+    ${c.error ? `<p class="note">${esc(fr(c.error))}</p>` : ""}
     <div class="fields">
       <input name="name" value="${esc(i.name)}" placeholder="Nom de la carte" aria-label="Nom">
       <input name="set_name" value="${esc(i.set_name)}" placeholder="Extension" aria-label="Extension">
@@ -359,31 +358,31 @@ function reviewForm(c) {
       <input name="title" maxlength="80" value="${esc(c.title)}" placeholder="Titre de l'annonce" aria-label="Titre">
     </div>
     <div class="actions">
-      <button class="btn primary" data-act="publish">Publier</button>
-      <button class="btn" data-act="lot">Lot</button>
+      ${cta("Publier", "publish")}
+      <button class="more" data-act="lot">Mettre en lot</button>
     </div>
   </div>`;
 }
 
 function item(c, { meta, right = "", acts = "" } = {}) {
   return `
-  <div class="item" data-id="${c.id}">
+  <div class="card-row" data-id="${c.id}">
     <img src="${photoUrl(c.photo_front)}" loading="lazy" alt="">
-    <div class="txt">
-      <div class="name">${esc(c.ident?.name ?? c.title ?? "Carte")}</div>
-      <div class="meta ${c.status === "error" ? "err" : ""}">${esc(meta ?? STATUS[c.status] ?? "")}</div>
-    </div>
+    <span class="grow">
+      <b>${esc(c.ident?.name ?? c.title ?? "Carte")}</b>
+      <small class="${c.status === "error" ? "err" : ""}">${esc(meta ?? STATUS[c.status] ?? "")}</small>
+    </span>
     ${right}
-    ${acts ? `<div class="acts">${acts}</div>` : ""}
+    ${acts ? `<span class="acts">${acts}</span>` : ""}
   </div>`;
 }
-const roundBtn = (act, ic, label) => `<button class="round" data-act="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
+const roundBtn = (act, ic, label) => `<button class="sq" data-act="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
 
 function renderPublier() {
   const by = (s) => cards.filter((c) => s.includes(c.status));
   const review = by(["review"]).slice().reverse();
   const errors = by(["error"]);
-  const working = by(["uploaded", "processing", "publishing"]);
+  const working = by(["uploaded", "processing", "publishing", "need_back"]);
   const ready = by(["ready"]);
   const lots = by(["lot"]);
 
@@ -392,23 +391,20 @@ function renderPublier() {
   badge.hidden = n === 0;
   badge.textContent = n;
 
-  if (!review.length && !errors.length && !working.length && !ready.length && !lots.length) {
-    $("#view-publier").innerHTML = `<div class="empty">${icon("check")}<p>Rien à publier</p></div>`;
-    return;
-  }
-
-  let html = `
-    <p class="eyebrow">À publier</p>
-    <h1 class="hero">${review.length ? `${review.length} à vérifier` : "Tout est vérifié"}</h1>
-    <p class="sub">${working.length ? `${working.length} en cours` : ready.length ? `${ready.length} en attente` : " "}</p>`;
+  let html = pageHead("À publier", review.length ? "Vérifie ces cartes, les suivantes partiront toutes seules." : "Rien à vérifier pour l'instant.");
+  html += statRow([
+    { ic: "pencil", num: review.length, label: "À vérifier" },
+    { ic: "refresh", num: working.length + ready.length, label: "En cours" },
+    { ic: "stack", num: lots.length, label: "Pour les lots" },
+  ]);
 
   html += review.map(reviewForm).join("");
-  if (errors.length) html += `<p class="section">Erreurs</p>` + errors.map((c) =>
+  if (errors.length) html += sectionHead("Erreurs") + errors.map((c) =>
     item(c, { meta: fr(c.error), acts: roundBtn("retry", "refresh", "Relancer") + (c.ident ? roundBtn("toreview", "pencil", "Vérifier") : "") + roundBtn("delete", "trash", "Supprimer") })).join("");
-  if (working.length) html += `<p class="section">En cours</p>` + working.map((c) => item(c)).join("");
-  if (ready.length) html += `<p class="section">Partent après ta vérification</p>` + ready.map((c) =>
+  if (working.length) html += sectionHead("En cours") + working.map((c) => item(c)).join("");
+  if (ready.length) html += sectionHead("Partent après ta vérification") + ready.map((c) =>
     item(c, { right: `<span class="price">${eur(c.price)}</span>` })).join("");
-  if (lots.length) html += `<p class="section">Pour les lots · moins de ${eur(settings?.lot_threshold ?? 2)}</p>` + lots.map((c) =>
+  if (lots.length) html += sectionHead(`Lots · moins de ${eur(settings?.lot_threshold ?? 2)}`) + lots.map((c) =>
     item(c, { meta: eur(c.price), acts: roundBtn("toreview", "pencil", "Vendre à l'unité") })).join("");
 
   $("#view-publier").innerHTML = html;
@@ -467,26 +463,35 @@ function renderEnLigne() {
   const views = online.reduce((s, c) => s + Number(c.views ?? 0), 0);
   const soldTotal = sold.reduce((s, c) => s + Number(c.price ?? 0), 0);
   const days = (d) => d ? Math.max(0, Math.floor((Date.now() - new Date(d)) / 864e5)) : 0;
+  const date = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 
   $("#view-enligne").innerHTML = `
-    <p class="eyebrow">En ligne</p>
-    <h1 class="hero">${plural(online.length, "annonce")}</h1>
-    <p class="sub">${eur(total)}</p>
-
-    <div class="tiles">
-      <div class="tile stat"><div class="num">${sold.length}</div><p>${sold.length > 1 ? "vendues" : "vendue"} · ${eur(soldTotal)}</p></div>
-      <div class="tile stat"><div class="num">${views}</div><p>vues</p></div>
+    ${pageHead("En ligne", "Tes annonces eBay, mises à jour toutes les heures.")}
+    <div class="hl">
+      <div class="hl-ic">${icon("tag")}</div>
+      <div class="grow"><span class="k">Valeur en ligne</span><b>${eur(total)}</b><span class="k">${plural(online.length, "annonce")}</span></div>
+      <div class="hl-side"><span class="k">Déjà vendu</span><b>${eur(soldTotal)}</b><span class="k">${plural(sold.length, "carte")}</span></div>
     </div>
+    ${statRow([
+      { ic: "tag", num: online.length, label: "Annonces" },
+      { ic: "eye", num: views, label: "Vues" },
+      { ic: "check", num: sold.length, label: "Vendues" },
+    ])}
 
-    <p style="text-align:center;margin:0 0 8px"><button class="link" data-act="sync">${icon("refresh")} Synchroniser</button></p>
+    ${sectionHead("Annonces", `<button class="more" data-act="sync">Synchroniser</button>`)}
+    ${online.length ? online.map((c) => `
+      <a class="card-row" href="${c.listing_id ? `https://www.ebay.fr/itm/${c.listing_id}` : "#enligne"}" target="_blank" rel="noopener">
+        <img src="${photoUrl(c.photo_front)}" loading="lazy" alt="">
+        <span class="grow"><b>${esc(c.ident?.name ?? c.title ?? "Carte")}</b><small>${c.views ?? 0} vues · depuis ${days(c.published_at)} j</small></span>
+        <span class="price">${eur(c.price)}</span>${icon("arrow", "chev")}
+      </a>`).join("") : `<p class="empty">Aucune annonce en ligne.</p>`}
 
-    ${online.length ? online.map((c) => item(c, {
-      meta: `${c.views ?? 0} vues · ${days(c.published_at)} j`,
-      right: `<span class="price">${eur(c.price)}</span>`,
-      acts: c.listing_id ? `<a class="round" href="https://www.ebay.fr/itm/${c.listing_id}" target="_blank" rel="noopener" aria-label="Voir sur eBay">${icon("external")}</a>` : "",
-    })).join("") : `<div class="empty">${icon("tag")}<p>Aucune annonce en ligne</p></div>`}
-
-    ${sold.length ? `<p class="section">Vendues</p>` + sold.map((c) => item(c, { meta: "Vendue", right: `<span class="price">${eur(c.price)}</span>` })).join("") : ""}`;
+    ${sold.length ? sectionHead("Vendues") + sold.map((c) => `
+      <div class="card-row">
+        <img src="${photoUrl(c.photo_front)}" loading="lazy" alt="">
+        <span class="grow"><b>${esc(c.ident?.name ?? c.title ?? "Carte")}</b><small>${date(c.updated_at)}</small></span>
+        <span class="price ok">${eur(c.price)}</span>
+      </div>`).join("") : ""}`;
 }
 
 async function onEnLigneClick(e) {
@@ -510,67 +515,60 @@ async function renderReglages() {
   const s = settings ?? {};
   const sel = (name, list, value, empty) => {
     const items = list ?? (value ? [{ id: value, name: value }] : []);
-    return `<select name="${name}" aria-label="${empty}"><option value="">${empty}</option>${items.map((p) =>
-      `<option value="${esc(p.id)}" ${p.id === value ? "selected" : ""}>${esc(empty)} : ${esc(p.name)}</option>`).join("")}</select>`;
+    return `<label class="row field">${empty}<select name="${name}" aria-label="${empty}"><option value="">À choisir</option>${items.map((p) =>
+      `<option value="${esc(p.id)}" ${p.id === value ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>`;
   };
   const cats = categories ?? (s.category_id ? [{ id: s.category_id, name: s.category_id }] : null);
   const chip = (v, l) => `<button type="button" class="chip ${s.strategy === v ? "on" : ""}" data-strategy="${v}">${l}</button>`;
-  const num = (name, label, value, unit) => `<div class="inline"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="number" inputmode="decimal" value="${value}"><span class="muted">${unit}</span></div>`;
+  const num = (name, label, value, unit) => `<label class="row field">${label}<span class="numwrap"><input name="${name}" type="number" inputmode="decimal" value="${value}">${unit}</span></label>`;
 
   $("#view-reglages").innerHTML = `
-    <p class="eyebrow">Réglages</p>
-    <h1 class="hero">eBay</h1>
-    <p class="sub"><span class="dot ${st?.connected ? "ok" : ""}"></span>${st?.connected ? "Compte connecté" : "Compte non connecté"}</p>
-    <button class="btn ${st?.connected ? "" : "primary"} block" data-act="connect" style="margin-bottom:14px">${st?.connected ? "Reconnecter eBay" : "Connecter eBay"}</button>
+    ${pageHead("Réglages", "Ton compte eBay et tes règles de vente.")}
+
+    <div class="hl ${st?.connected ? "" : "off"}">
+      <div class="hl-ic">${icon(st?.connected ? "check" : "tag")}</div>
+      <div class="grow"><span class="k">Compte eBay</span><b>${st?.connected ? "Connecté" : "Non connecté"}</b></div>
+    </div>
+    ${cta(st?.connected ? "Reconnecter eBay" : "Connecter eBay", "connect")}
 
     <form id="settings-form">
       <input type="hidden" name="strategy" value="${esc(s.strategy ?? "marche")}">
-      <div class="group">
-        <h3>Politiques de vente <button type="button" class="link" data-act="policies">Charger</button></h3>
-        <div class="stack">
-          ${sel("policy_lettre", policies?.fulfillment, s.policy_lettre, "Lettre suivie")}
-          ${sel("policy_colissimo", policies?.fulfillment, s.policy_colissimo, "Colissimo")}
-          ${sel("policy_mondial_relay", policies?.fulfillment, s.policy_mondial_relay, "Mondial Relay")}
-          ${sel("payment_policy", policies?.payment, s.payment_policy, "Paiement")}
-          ${sel("return_policy", policies?.return, s.return_policy, "Retours")}
-        </div>
+
+      ${sectionHead("Politiques de vente", `<button type="button" class="more" data-act="policies">Charger</button>`)}
+      <div class="list">
+        ${sel("policy_lettre", policies?.fulfillment, s.policy_lettre, "Lettre suivie")}
+        ${sel("policy_colissimo", policies?.fulfillment, s.policy_colissimo, "Colissimo")}
+        ${sel("policy_mondial_relay", policies?.fulfillment, s.policy_mondial_relay, "Mondial Relay")}
+        ${sel("payment_policy", policies?.payment, s.payment_policy, "Paiement")}
+        ${sel("return_policy", policies?.return, s.return_policy, "Retours")}
       </div>
 
-      <div class="group">
-        <h3>Catégorie</h3>
-        <div class="stack">
-          <div class="inline"><input id="cat-q" placeholder="carte pokémon à l'unité" style="width:auto;flex:1;text-align:left"><button type="button" class="round" data-act="cats" aria-label="Chercher">${icon("arrow")}</button></div>
-          ${cats ? sel("category_id", cats, s.category_id, "Catégorie") : ""}
-        </div>
+      ${sectionHead("Catégorie")}
+      <div class="list">
+        <div class="row"><input id="cat-q" class="bare" placeholder="carte pokémon à l'unité"><button type="button" class="sq" data-act="cats" aria-label="Chercher">${icon("arrow")}</button></div>
+        ${cats ? sel("category_id", cats, s.category_id, "Catégorie") : ""}
       </div>
 
-      <div class="group">
-        <h3>Expédition depuis ${s.location_key ? `<span class="muted small">enregistrée</span>` : ""}</h3>
-        <div class="stack">
-          <div class="duo">
-            <input name="city" value="${esc(s.city)}" placeholder="Ville" aria-label="Ville">
-            <input name="postal_code" value="${esc(s.postal_code)}" placeholder="Code postal" inputmode="numeric" aria-label="Code postal">
-          </div>
-          <button type="button" class="btn" data-act="location">${s.location_key ? "Mettre à jour sur eBay" : "Enregistrer sur eBay"}</button>
-        </div>
+      ${sectionHead("Expédition depuis", `<button type="button" class="more" data-act="location">${s.location_key ? "Mettre à jour" : "Enregistrer"}</button>`)}
+      <div class="list">
+        <label class="row field">Ville<input name="city" class="bare right" value="${esc(s.city)}" placeholder="Ville"></label>
+        <label class="row field">Code postal<input name="postal_code" class="bare right" value="${esc(s.postal_code)}" placeholder="73000" inputmode="numeric"></label>
       </div>
 
-      <div class="group">
-        <h3>Prix</h3>
-        <div class="chips" style="margin-bottom:14px">${chip("rapide", "Vente rapide")}${chip("marche", "Prix du marché")}${chip("max", "Prix max")}</div>
-        <div class="stack">
-          ${num("lot_threshold", "En lot sous", s.lot_threshold ?? 2, "€")}
-          ${num("verso_threshold", "Verso demandé dès", s.verso_threshold ?? 10, "€")}
-          ${num("colissimo_threshold", "Colissimo dès", s.colissimo_threshold ?? 50, "€")}
-          ${num("best_offer_accept", "Offre acceptée dès", Math.round((s.best_offer_accept ?? 0.9) * 100), "%")}
-          ${num("best_offer_decline", "Offre refusée sous", Math.round((s.best_offer_decline ?? 0.75) * 100), "%")}
-          ${num("review_count", "Vérifications par session", s.review_count ?? 5, "")}
-        </div>
+      ${sectionHead("Prix")}
+      <div class="chips">${chip("rapide", "Vente rapide")}${chip("marche", "Prix du marché")}${chip("max", "Prix max")}</div>
+      <div class="list">
+        ${num("lot_threshold", "En lot sous", s.lot_threshold ?? 2, "€")}
+        ${num("verso_threshold", "Verso demandé dès", s.verso_threshold ?? 10, "€")}
+        ${num("colissimo_threshold", "Colissimo dès", s.colissimo_threshold ?? 50, "€")}
+        ${num("best_offer_accept", "Offre acceptée dès", Math.round((s.best_offer_accept ?? 0.9) * 100), "%")}
+        ${num("best_offer_decline", "Offre refusée sous", Math.round((s.best_offer_decline ?? 0.75) * 100), "%")}
+        ${num("review_count", "Vérifications par session", s.review_count ?? 5, "")}
       </div>
 
-      <button class="btn primary block" type="submit">Enregistrer</button>
+      ${cta("Enregistrer", "save", "check", 'type="submit"')}
     </form>
-    <p style="text-align:center"><button class="link danger" data-act="logout">Se déconnecter</button></p>`;
+    <p class="center"><button class="more danger" data-act="logout">Se déconnecter</button></p>`;
 }
 
 async function onReglagesClick(e) {
@@ -581,7 +579,7 @@ async function onReglagesClick(e) {
     return;
   }
   const t = e.target.closest("[data-act]");
-  if (!t) return;
+  if (!t || t.dataset.act === "save") return;
   t.disabled = true;
   try {
     const act = t.dataset.act;
@@ -691,7 +689,7 @@ $("#gallery").addEventListener("change", async (e) => {
 $("#view-photos").addEventListener("click", onPhotosClick);
 $("#view-publier").addEventListener("click", onPublierClick);
 $("#view-publier").addEventListener("input", (e) => {
-  if (e.target.name === "price") e.target.style.width = `${Math.max(3, e.target.value.length) * 0.62}em`;
+  if (e.target.name === "price") e.target.style.width = `${Math.max(3, e.target.value.length) * 0.6}em`;
 });
 $("#view-enligne").addEventListener("click", onEnLigneClick);
 $("#view-reglages").addEventListener("click", onReglagesClick);

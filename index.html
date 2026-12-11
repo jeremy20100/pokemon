@@ -3,36 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f2f2ee">
+  <meta name="theme-color" content="#f7f6f2">
   <title>Pokédex Vente</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="app">
     <section id="view-login" class="view" hidden>
       <div class="login">
-        <div class="logo">Pokédex</div>
+        <div class="logo"><span class="mark"><i></i><i></i></span>Pokédex</div>
         <form id="login-form" class="stack">
           <input type="email" name="email" placeholder="E-mail" required autocomplete="email">
           <input type="password" name="password" placeholder="Mot de passe" required minlength="8" autocomplete="current-password">
-          <button type="submit" class="btn primary">Se connecter</button>
-          <button type="button" id="signup" class="link">Créer le compte</button>
+          <button type="submit" class="cta"><span>Se connecter</span><i class="cta-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+          <button type="button" id="signup" class="more">Créer le compte</button>
           <p id="login-msg" class="muted small"></p>
         </form>
       </div>
     </section>
 
     <div id="shell" hidden>
-      <header class="top">
-        <div class="logo">Pokédex</div>
-        <span id="queue-badge" class="queue" hidden></span>
-      </header>
+      <span id="queue-badge" class="queue" hidden></span>
 
       <main>
         <section id="view-photos" class="view"></section>
