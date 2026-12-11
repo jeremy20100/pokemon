@@ -1,0 +1,23 @@
+project_id = "sbldykpfdgiwhyoeklay"
+
+# Toutes les fonctions vérifient elles-mêmes la session (requireUser)
+[functions.process-card]
+verify_jwt = false
+
+[functions.publish-card]
+verify_jwt = false
+
+[functions.ebay-setup]
+verify_jwt = false
+
+# Retour OAuth eBay (redirection navigateur, sans JWT) : vérifie le paramètre state
+[functions.ebay-auth]
+verify_jwt = false
+
+# Appelée par pg_cron avec un secret, ou par l'app avec le JWT utilisateur
+[functions.ebay-sync]
+verify_jwt = false
+
+# Notifications eBay (suppression de compte)
+[functions.ebay-account-deletion]
+verify_jwt = false
